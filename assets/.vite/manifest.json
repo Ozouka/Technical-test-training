@@ -1,0 +1,11 @@
+{
+  "frontend/entrypoints/main.ts": {
+    "file": "main-bnggatl7.js",
+    "name": "main",
+    "src": "frontend/entrypoints/main.ts",
+    "isEntry": true,
+    "css": [
+      "main-B2J9maw8.css"
+    ]
+  }
+}
