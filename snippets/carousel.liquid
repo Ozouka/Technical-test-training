@@ -1,0 +1,31 @@
+{% comment %}
+  Snippet : carousel
+  Params :
+    - content          : string  (slides HTML)
+    - activate_arrows  : boolean
+    - activate_dots    : boolean
+    - loop             : boolean
+    - align            : string  (default: 'start')
+    - mobile_align     : string  (default: 'center')
+    - class            : string
+    - container_class            : string
+{% endcomment %}
+
+<carousel-component
+  data-loop="{{ loop | default: false }}"
+  data-align="{{ align | default: 'start' }}"
+  data-mobile-align="{{ mobile_align | default: 'center' }}"
+  data-activate-arrows="{{ activate_arrows | default: false }}"
+  data-activate-dots="{{ activate_dots | default: false }}"
+  class="block relative w-full {{ class }}"
+>
+  <div class="carousel-viewport overflow-hidden h-full">
+    <div class="carousel-container flex h-full {{ container_class }}">
+      {{ content }}
+    </div>
+  </div>
+
+  {% if activate_dots %}
+    <div class="dots-bar flex mt-3 px-5 lg:hidden"></div>
+  {% endif %}
+</carousel-component>

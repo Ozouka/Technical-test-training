@@ -1,0 +1,23 @@
+{% comment %}
+  Snippet : accordion (Full Tailwind version)
+{% endcomment %}
+
+<details
+  id="accordion-{{ id }}"
+  class="group border-b border-[#F3F3F3] last:border-b-0"
+  {% if open %}
+    open
+  {% endif %}
+>
+  <summary class="flex items-center justify-between w-full py-4 cursor-pointer gap-4 ">
+    <span class="text-sm lg:text-base font-medium text-[#171714] font-gotham">{{ heading }}</span>
+
+    <span class="shrink-0 transition-transform duration-300 group-open:rotate-180">
+      {% render 'svg_icons', icon: 'chevron-down', class: 'size-8' %}
+    </span>
+  </summary>
+
+  <div class="pb-4 text-xs lg:text-sm text-[#171714] font-gotham">
+    {{ content }}
+  </div>
+</details>

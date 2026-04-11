@@ -6,6 +6,7 @@
   "author": "Karim ZOULI-BARRERE",
   "scripts": {
     "dev": "concurrently -c auto -n shopify,vite -k -P \"shopify theme dev --store=hover-technical-test\" \"vite\"",
+    "pull:dev": "shopify theme pull --development",
     "build": "vite build",
     "deploy": "npm run build && shopify theme push"
   },
@@ -20,6 +21,7 @@
     "vite-plugin-shopify": "^4.0.2"
   },
   "dependencies": {
-    "alpinejs": "^3.14.9"
+    "alpinejs": "^3.14.9",
+    "embla-carousel": "^8.6.0"
   }
 }

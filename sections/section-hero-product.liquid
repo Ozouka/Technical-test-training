@@ -1,0 +1,401 @@
+{% comment %} Calcul for the delivery estimation with settings (cms){% endcomment %}
+{%- liquid
+  assign current_variant = product.selected_or_first_available_variant
+  assign badge_label = product.metafields.custom.badge_label.value
+  assign delivery_days = section.settings.delivery_days | default: 5
+
+  assign seconds_per_day = 86400
+  assign delivery_seconds = delivery_days | times: seconds_per_day
+-%}
+
+{%- capture carousel_slides -%}
+  {%- for media in product.media -%}
+    <div class="carousel-slide min-w-0 shrink-0 grow-0 basis-[90%] aspect-square">
+      {%- if forloop.first and badge_label != blank -%}
+        <div class="absolute top-4 left-4 z-10 bg-[#F0F3E2] text-[#171714] text-[10px] font-medium font-gotham px-4 py-2 rounded-full pointer-events-none">
+          {{ badge_label }}
+        </div>
+      {%- endif -%}
+
+      {%- if media.media_type == 'image' -%}
+        {%- assign fetch_priority = 'auto' -%}
+        {%- assign loading_strategy = 'lazy' -%}
+        {%- if forloop.first -%}
+          {%- assign fetch_priority = 'high' -%}
+          {%- assign loading_strategy = 'eager' -%}
+        {%- endif -%}
+        {{ media | image_url: width: 1200 | image_tag:
+          loading: loading_strategy,
+          fetchpriority: fetch_priority,
+          sizes: '(min-width: 1024px) 50vw, 100vw',
+          class: 'w-full h-full object-cover'
+        }}
+      {%- else -%}
+        <div class="w-full h-full">
+          {{ media | media_tag: class: 'w-full h-full object-cover' }}
+        </div>
+      {%- endif -%}
+    </div>
+  {%- endfor -%}
+{%- endcapture -%}
+
+<section
+  class="hero-product lg:py-12"
+  data-section-id="{{ section.id }}"
+  data-product-id="{{ product.id }}"
+>
+  <div class="flex flex-col lg:flex-row gap-8 lg:gap-12 lg:px-20 lg:m-auto lg:max-w-480">
+    <div class="hero-product__gallery w-full lg:w-1/2 relative">
+      <div class="lg:hidden">
+        {%- render 'carousel',
+          content: carousel_slides,
+          activate_arrows: section.settings.show_arrows,
+          activate_dots: section.settings.show_dots,
+          loop: section.settings.enable_loop,
+          class: 'product-main-carousel',
+          container_class: 'gap-2'
+        -%}
+      </div>
+
+      <div class="hidden lg:grid! lg:grid-cols-2 lg:gap-6 [&>*:first-child]:col-span-2">
+        {%- for media in product.media -%}
+          <div class="relative overflow-hidden rounded-4xl aspect-square">
+            {{
+              media
+              | image_url: width: 1200
+              | image_tag: loading: 'lazy', class: 'w-full h-full object-cover', widths: '400, 600, 800, 1200'
+            }}
+          </div>
+        {%- endfor -%}
+      </div>
+    </div>
+
+    <div class="hero-product__info w-full lg:w-1/2 flex flex-col gap-5 px-4 lg:mt-7">
+      <div class="flex items-center gap-2 mb-4">
+        {% comment %} Here it's hardcoded because in real case we need to add an app with Shopify it's just for the exercice {% endcomment %}
+        <p class="text-xs lg:text-sm text-[#1A1A1A] font-medium font-gotham">Excellent</p>
+        <img
+          src="{{ 'trustpilot_etoiles.png' | asset_url }}"
+          alt="Étoiles Trustpilot"
+          class="h-6 w-auto object-contain"
+          loading="lazy"
+          width="400"
+          height="200"
+        >
+        <p class="text-xs lg:text-sm text-[#1A1A1A] font-medium font-gotham">17.102 avis</p>
+        <img
+          src="{{ 'trustpilot_logo.png' | asset_url }}"
+          alt="Logo Trustpilot"
+          class="h-6 w-auto object-contain"
+          loading="lazy"
+          width="400"
+          height="200"
+        >
+      </div>
+      <div class="flex justify-between gap-4">
+        <h1 class="text-[26px]! lg:text-[38px]! font-gotham! font-bold! text-[#171714]!">{{ product.title }}</h1>
+        <p
+          class="font-bold text-[#252525] font-gotham lg:text-xl flex items-end"
+          data-price-main="{{ section.id }}"
+        >
+          {{ current_variant.price | money }}
+        </p>
+      </div>
+
+      {%- if product.description != blank -%}
+        <div class="text-sm text-[#171714] font-medium font-gotham">
+          {{ product.description }}
+        </div>
+      {%- endif -%}
+
+      <div class="flex flex-col gap-2">
+        {%- for block in section.blocks -%}
+          {%- if block.type == 'icon_with_text' -%}
+            <div class="flex gap-2 items-center" {{ block.shopify_attributes }}>
+              {%- render 'svg_icons', icon: block.settings.icon, class: 'shrink-0 grow-0 w-5 h-4' -%}
+              <p class="text-xs lg:text-sm text-[#252525] font-gotham">{{ block.settings.text }}</p>
+            </div>
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+
+      {%- unless product.has_only_default_variant -%}
+        <variant-selector
+          data-section-id="{{ section.id }}"
+          data-product-id="{{ product.id }}"
+        >
+          {%- for option in product.options_with_values -%}
+            <fieldset class="js product-form__input max-w-full!">
+              <legend class="sr-only">{{ option.name }}</legend>
+
+              <div class="flex gap-3 mt-6 lg:mt-0" role="group">
+                {%- for value in option.values -%}
+                  {%- liquid
+                    assign variant = product.variants | where: 'title', value | first
+                    assign sub_badge = variant.metafields.custom.subscription_badge.value
+                    assign discount = variant.metafields.custom.discount_pourcentage.value | default: 0 | plus: 0
+
+                    assign price_per_day_base = variant.price | divided_by: 30.0
+                    if discount > 0
+                      assign multiplier = 100.0 | minus: discount | divided_by: 100.0
+                      assign price_per_day = price_per_day_base | times: multiplier | round
+                    else
+                      assign price_per_day = price_per_day_base | round
+                    endif
+                  -%}
+
+                  <label class="variant-card relative flex-1 pt-8 pb-6 flex flex-col items-center justify-center gap-1 rounded-2xl cursor-pointer transition-all duration-200 border border-[#9A9A9A26] has-[:checked]:bg-[#E2F2F3]">
+                    <input
+                      type="radio"
+                      name="id-option"
+                      value="{{ variant.id }}"
+                      class="sr-only peer"
+                      {% if option.selected_value == value %}
+                        checked
+                      {% endif %}
+                    >
+
+                    {%- if sub_badge != blank -%}
+                      <span
+                        class="
+                          absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] text-[#171714] font-medium font-gotham px-2.5 py-0.5 rounded-full lg:text-xs
+                          bg-[#F3F3F3]
+                          peer-checked:bg-[#C8E4E6]
+                        "
+                      >
+                        {{ sub_badge }}
+                      </span>
+                    {%- endif -%}
+
+                    <span class="text-lg font-bold font-gotham text-[#171714] lg:text-xl">{{ value }}</span>
+
+                    <div class="flex items-center gap-2 lg:gap-4">
+                      {% if discount > 0 %}
+                        <div class="bg-[#171714] rounded-2xl px-3 py-1">
+                          <p class="text-[10px] font-medium font-gotham text-white lg:text-xs">-{{ discount }}%</p>
+                        </div>
+                      {% endif %}
+                      <span class="text-[10px] font-gotham text-[#787878] lg:text-sm">
+                        Soit {{ price_per_day | money }} / jour
+                      </span>
+                    </div>
+                  </label>
+                {%- endfor -%}
+              </div>
+            </fieldset>
+          {%- endfor -%}
+
+          <script type="application/json" data-product-json="{{ product.id }}">
+            {
+              "variants": [
+                {%- for variant in product.variants -%}
+                  {
+                    "id": {{ variant.id }},
+                    "title": {{ variant.title | json }},
+                    "price": {{ variant.price }},
+                    "available": {{ variant.available | json }},
+                    "options": {{ variant.options | json }}
+                  }{% unless forloop.last %},{% endunless %}
+                {%- endfor -%}
+              ]
+            }
+          </script>
+        </variant-selector>
+      {%- endunless -%}
+
+      {%- assign product_form_id = 'product-form-' | append: section.id -%}
+
+      <product-form
+        class="product-form"
+        data-hide-errors="false"
+        data-section-id="{{ section.id }}"
+      >
+        <div class="product-form__error-message-wrapper" role="alert" hidden>
+          <span class="svg-wrapper">{{- 'icon-error.svg' | inline_asset_content -}}</span>
+          <span class="product-form__error-message font-gotham"></span>
+        </div>
+
+        {%- form 'product',
+          product,
+          id: product_form_id,
+          class: 'form',
+          novalidate: 'novalidate',
+          data-type: 'add-to-cart-form'
+        -%}
+          <input
+            type="hidden"
+            name="id"
+            value="{{ product.selected_or_first_available_variant.id }}"
+            class="product-variant-id"
+            {% unless product.selected_or_first_available_variant.available %}
+              disabled
+            {% endunless %}
+          >
+
+          <button
+            id="ProductSubmitButton-{{ section.id }}"
+            type="submit"
+            name="add"
+            class="w-full bg-black text-white text-sm font-medium font-gotham py-[16px] px-6 lg:text-xl rounded-full transition-opacity hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            {% if product.selected_or_first_available_variant.available == false
+              or quantity_rule_soldout
+              or product.selected_or_first_available_variant == null
+            %}
+              disabled
+            {% endif %}
+          >
+            <span class="font-gotham">
+              {%- if product.selected_or_first_available_variant == null -%}
+                {{ 'products.product.unavailable' | t }}
+              {%- elsif product.selected_or_first_available_variant.available == false or quantity_rule_soldout -%}
+                {{ 'products.product.sold_out' | t }}
+              {%- else -%}
+                Ajouter au panier |
+                {{ product.selected_or_first_available_variant.price | money_without_trailing_zeros }}
+              {%- endif -%}
+            </span>
+            {%- render 'loading-spinner' -%}
+          </button>
+
+          {%- if section.settings.delivery_days > 0 -%}
+            <p class="text-xs font-medium font-gotham text-center text-gray-500 mt-[15px] lg:text-sm">
+              <strong class="text-[#171714] font-bold">En stock</strong>, commandez maintenant et soyez
+              <strong class="text-[#171714] font-bold"
+                >livré le {{ 'now' | date: '%s' | plus: delivery_seconds | date: '%d' }}
+                {{
+                  'now'
+                  | date: '%s'
+                  | plus: delivery_seconds
+                  | date: '%B'
+                  | replace: 'January', 'janvier'
+                  | replace: 'February', 'février'
+                  | replace: 'March', 'mars'
+                  | replace: 'April', 'avril'
+                  | replace: 'May', 'mai'
+                  | replace: 'June', 'juin'
+                  | replace: 'July', 'juillet'
+                  | replace: 'August', 'août'
+                  | replace: 'September', 'septembre'
+                  | replace: 'October', 'octobre'
+                  | replace: 'November', 'novembre'
+                  | replace: 'December', 'décembre'
+                -}}
+              </strong>
+            </p>
+          {%- endif -%}
+        {%- endform -%}
+      </product-form>
+
+      <div class="accordions-list mt-10 lg:mt-[40px] border-t border-[#F3F3F3]">
+        {%- for block in section.blocks -%}
+          {%- if block.type == 'accordion' -%}
+            {%- render 'accordion',
+              id: block.id,
+              heading: block.settings.heading,
+              content: block.settings.content,
+              open: forloop.first
+            -%}
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Hero Product",
+  "settings": [
+    {
+      "type": "header",
+      "content": "Carousel"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_arrows",
+      "label": "Afficher les flèches",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_dots",
+      "label": "Afficher la barre de progression",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_loop",
+      "label": "Boucle infinie",
+      "default": false
+    },
+    {
+      "type": "header",
+      "content": "Livraison"
+    },
+    {
+      "type": "range",
+      "id": "delivery_days",
+      "label": "Délai de livraison (jours)",
+      "min": 1,
+      "max": 30,
+      "step": 1,
+      "default": 5
+    }
+  ],
+  "blocks": [
+    {
+      "type": "accordion",
+      "name": "Accordéon",
+      "settings": [
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "Titre",
+          "default": "Bienfaits et Efficacité"
+        },
+        {
+          "type": "richtext",
+          "id": "content",
+          "label": "Contenu"
+        }
+      ]
+    },
+    {
+      "type": "icon_with_text",
+      "name": "Icon with text",
+      "settings": [
+        {
+          "type": "select",
+          "id": "icon",
+          "options": [
+            {
+              "value": "icon-check",
+              "label": "Icon check"
+            }
+          ],
+          "default": "icon-check",
+          "label": "Icon"
+        },
+        {
+          "type": "text",
+          "id": "text",
+          "label": "Text",
+          "default": "Améliore les performances cognitives"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Hero Product",
+      "blocks": [
+        { "type": "accordion", "settings": { "heading": "Bienfaits et Efficacité" } },
+        { "type": "accordion", "settings": { "heading": "Ingrédients" } },
+        { "type": "accordion", "settings": { "heading": "Utilisation & Précautions" } },
+        { "type": "accordion", "settings": { "heading": "Certificats & Études" } },
+        { "type": "accordion", "settings": { "heading": "Livraison & Retour" } }
+      ]
+    }
+  ]
+}
+{% endschema %}
