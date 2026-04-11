@@ -39,6 +39,8 @@
       <script src="{{ 'animations.js' | asset_url }}" defer="defer"></script>
     {%- endif -%}
 
+    {% render 'vite-tag' with 'main.ts' %}
+
     {{ content_for_header }}
 
     {%- liquid

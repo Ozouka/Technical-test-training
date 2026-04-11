@@ -8,3 +8,9 @@
 ehthumbs.db
 Thumbs.db
 .shopify
+
+node_modules/
+.pnpm-debug.log*
+
+# Build de Vite
+dist/
